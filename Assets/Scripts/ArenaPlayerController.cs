@@ -32,7 +32,8 @@ public class ArenaPlayerController : MonoBehaviour
     public bool FireIntent => fire;
     public bool MeleeIntent => melee;
     public Vector2 MoveIntent => move;
-    public AudioClip ShotClip, HitClip, SabreClip, OverheatClip;
+    public AudioClip ShotClip, HitClip, OverheatClip, OverheatAttemptClip;
+    public AudioClip RicochetClip, ParryHitClip, DeathClip;
     public bool IsOverheated => overheat > 0;
     void Start()
     {
@@ -102,7 +103,19 @@ public class ArenaPlayerController : MonoBehaviour
         if (overheat > 0) overheat = Mathf.Max(0, overheat - Time.deltaTime);
         if (energyDelay > 0) energyDelay -= Time.deltaTime;
         if (!fire && overheat <= 0 && fireReleasedAfterOverheat && energyDelay <= 0) Energy = Mathf.Min(1, Energy + Recharge * Time.deltaTime);
-        if (fire && shotTimer <= 0 && Energy > EnergyEpsilon && overheat <= 0) Shoot();
+        if (fire && shotTimer <= 0)
+        {
+            if (overheat > 0 || Energy <= EnergyEpsilon)
+            {
+                shotTimer = FireInterval;
+                if (manager.IsAuthority)
+                {
+                    Play(OverheatAttemptClip);
+                    manager.QueueAudioEvent("A", PlayerIndex, transform.position);
+                }
+            }
+            else if (Energy > EnergyEpsilon) Shoot();
+        }
         if (melee && meleeCooldown <= 0) Swing();
     }
     public void MoveWithCollisions(Vector2 movement)
@@ -154,15 +167,24 @@ public class ArenaPlayerController : MonoBehaviour
     {
         shotTimer = FireInterval; energyDelay = .35f;
         Energy = Energy <= ShotCost + EnergyEpsilon ? 0 : Energy - ShotCost;
-        Play(ShotClip);
+        var manager = ArenaGameManager.Instance;
+        if (manager == null || manager.IsAuthority) Play(ShotClip);
         ArenaGameManager.Instance.SpawnProjectile(this, AimDirection);
-        if (Energy == 0) { overheat = OverheatTime; fireReleasedAfterOverheat = false; Play(OverheatClip); }
+        if (Energy == 0)
+        {
+            overheat = OverheatTime; fireReleasedAfterOverheat = false;
+            if (manager == null || manager.IsAuthority)
+            {
+                Play(OverheatClip);
+                manager?.QueueAudioEvent("O", PlayerIndex, transform.position);
+            }
+        }
     }
     void Swing()
     {
-        meleeCooldown = .6f; meleeHit=false; SwingSequence++; Play(SabreClip); ShowSabre();
+        meleeCooldown = .6f; meleeHit=false; SwingSequence++; ShowSabre();
     }
-    public void ReplicateSwing(){Play(SabreClip);ShowSabre();}
+    public void ReplicateSwing(){ShowSabre();}
     void ShowSabre()
     {
         if(WeaponRenderer!=null)WeaponRenderer.enabled=false;
@@ -258,7 +280,21 @@ public class ArenaPlayerController : MonoBehaviour
         if (held && shotTimer <= 0 && Energy > EnergyEpsilon && overheat <= 0) Shoot();
     }
     public void RemoteMelee() { if (meleeCooldown <= 0) Swing(); }
-    void Play(AudioClip clip) { if (clip != null) AudioSource.PlayClipAtPoint(clip, transform.position, .7f); }
+    public void PlaySound(AudioClip clip) { Play(clip); }
+    public static void PlaySoundAt(AudioClip clip, Vector3 position)
+    {
+        if (clip == null) return;
+        var soundObject = new GameObject("SFX_" + clip.name);
+        var source = soundObject.AddComponent<AudioSource>();
+        source.clip = clip;
+        source.volume = 1f;
+        source.spatialBlend = 0f;
+        source.dopplerLevel = 0f;
+        source.playOnAwake = false;
+        source.Play();
+        Destroy(soundObject, Mathf.Max(.1f, clip.length));
+    }
+    void Play(AudioClip clip) { PlaySoundAt(clip, transform.position); }
     void EnsureAimRig()
     {
         if (Weapon == null) return;

@@ -52,12 +52,11 @@ public static class DeflectArenaSetup
         var hud=UnityEngine.Object.FindObjectOfType<ArenaHUD>();
         if(hud!=null)
         {
-            if(hud.EnergyFill!=null)hud.EnergyFill.gameObject.SetActive(false);
             var canvas=UnityEngine.Object.FindObjectOfType<Canvas>();
             if(canvas!=null)
             {
-                var row=new GameObject("EnergyBlocks",typeof(RectTransform));row.transform.SetParent(canvas.transform,false);
-                var rt=row.GetComponent<RectTransform>();rt.anchorMin=rt.anchorMax=new Vector2(.5f,0);rt.pivot=new Vector2(.5f,0);rt.anchoredPosition=new Vector2(0,28);rt.sizeDelta=new Vector2(252,22);
+                var row=new GameObject("EnergyBlocks",typeof(RectTransform),typeof(Image));row.transform.SetParent(canvas.transform,false);
+                var rt=row.GetComponent<RectTransform>();rt.anchorMin=rt.anchorMax=new Vector2(.5f,1);rt.pivot=new Vector2(.5f,0);rt.anchoredPosition=new Vector2(-185,-25);rt.sizeDelta=new Vector2(252,22);
                 var blocks=new Image[10];
                 for(int i=0;i<blocks.Length;i++)
                 {
@@ -307,7 +306,9 @@ public static class DeflectArenaSetup
     {
         var hud = UnityEngine.Object.FindObjectOfType<ArenaHUD>();
         if (hud == null || hud.EnergyBlocks == null || hud.EnergyBlocks.Length == 0 || hud.EnergyBlocks[0] == null) return null;
-        return hud.EnergyBlocks[0].transform.parent as RectTransform;
+        var root=hud.EnergyBlocks[0].transform.parent as RectTransform;
+        if(root!=null&&root.name=="blocos")root=root.parent as RectTransform;
+        return root;
     }
 
     public static void ApplyLatestCombatSetupToOnlineArena()
@@ -430,9 +431,9 @@ public static class DeflectArenaSetup
         Text(canvas.transform,"Player2Label","NATIVO",26,new Vector2(1,1),new Vector2(280,50),new Vector2(-220,-56));
         var score=Text(canvas.transform,"RoundScore","0  —  0",42,new Vector2(.5f,1),new Vector2(360,62),new Vector2(0,-65));
         var hearts1=MakeHearts(canvas.transform,false); var hearts2=MakeHearts(canvas.transform,true);
-        var energyBack=Panel(canvas.transform,"EnergyBarBackground",new Color(.1f,.1f,.1f,1),new Vector2(.5f,0),new Vector2(460,38),false,new Vector2(0,70));
-        var energy=Panel(energyBack.transform,"EnergyFill",Color.white,Vector2.zero,new Vector2(450,28),false); var eimg=energy.GetComponent<Image>(); eimg.type=Image.Type.Filled;eimg.fillMethod=Image.FillMethod.Horizontal;
-        var hudObj=new GameObject("ArenaHUD");var hud=hudObj.AddComponent<ArenaHUD>(); hud.Status=canvas.transform.Find("NetworkStatus").GetComponent<TMP_Text>();hud.Score=score;hud.EnergyFill=eimg;hud.P1Hearts=hearts1;hud.P2Hearts=hearts2;
+        var energyRoot=Panel(canvas.transform,"EnergyBlocks",new Color(.1f,.1f,.1f,1),new Vector2(.5f,1),new Vector2(252,22),false,new Vector2(-185,-25));
+        var energyBlocks=new Image[10];for(int i=0;i<energyBlocks.Length;i++){energyBlocks[i]=Panel(energyRoot.transform,"Energy_"+(i+1).ToString("00"),Color.white,new Vector2(0,.5f),new Vector2(21,18),false,new Vector2(14+i*25,11)).GetComponent<Image>();}
+        var hudObj=new GameObject("ArenaHUD");var hud=hudObj.AddComponent<ArenaHUD>(); hud.Status=canvas.transform.Find("NetworkStatus").GetComponent<TMP_Text>();hud.Score=score;hud.EnergyBlocks=energyBlocks;hud.P1Hearts=hearts1;hud.P2Hearts=hearts2;
         var panel=Panel(canvas.transform,"MatchEndPanel",new Color(.12f,.12f,.12f,.96f),new Vector2(.5f,.5f),new Vector2(900,560),false); hud.EndPanel=panel;
         var result=Text(panel.transform,"Winner","MARK VENCEU!",58,Vector2.zero,new Vector2(800,110),new Vector2(0,130));hud.Result=result;
         var rematch=Button(panel.transform,"REVANCHE",new Vector2(0,5),new Vector2(500,85)); var menu=Button(panel.transform,"MENU PRINCIPAL",new Vector2(0,-105),new Vector2(500,85));
@@ -451,11 +452,25 @@ public static class DeflectArenaSetup
     }
     static void ConfigureAudio()
     {
-        var shot=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/TiroPlayer.wav");
-        var hit=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/HitPlayer.wav");
-        var sabre=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/ParryPlayer.wav");
+        var shotMark=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/TiroPlayer.wav");
+        var shotNative=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/TiroInimigos.wav");
+        var hitMark=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/HitPlayer.wav");
+        var hitNative=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/HitInimigos.wav");
         var overheat=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/SobrecargaAviso.wav");
-        foreach(var p in UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>()){p.ShotClip=shot;p.HitClip=hit;p.SabreClip=sabre;p.OverheatClip=overheat;}
+        var overheatAttempt=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/SobrecargaTiro.wav");
+        var ricochetMark=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/RicochetePlayer.wav");
+        var ricochetNative=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/RicocheteInimigos.wav");
+        var parryMark=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/ParryPlayer.wav");
+        var parryNative=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/ParryDukiljef.wav");
+        var deathNative=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/MorteInimigos.wav");
+        foreach(var p in UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>())
+        {
+            bool mark=p.PlayerIndex==1;
+            p.ShotClip=mark?shotMark:shotNative;p.HitClip=mark?hitMark:hitNative;
+            p.OverheatClip=overheat;p.OverheatAttemptClip=overheatAttempt;
+            p.RicochetClip=mark?ricochetMark:ricochetNative;p.ParryHitClip=mark?parryMark:parryNative;
+            p.DeathClip=mark?null:deathNative;
+        }
         var music=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Music/Tutorial_Sobrevivente.wav");var audio=new GameObject("ArenaMusic").AddComponent<AudioSource>();audio.clip=music;audio.loop=true;audio.volume=.35f;audio.playOnAwake=true;
     }
     static void ConfigureBuildSettings()

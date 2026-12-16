@@ -19,9 +19,9 @@ public class ArenaGameManager : MonoBehaviour
     float snapshotTimer, roundPause; bool ended;
     string latestClientInput;
     readonly Dictionary<int,GameObject> replicatedProjectiles=new Dictionary<int,GameObject>();
-    readonly HashSet<int> seenEffectEvents=new HashSet<int>();
     readonly Queue<string> effectEventJournal=new Queue<string>();
     int nextEffectEventId;
+    int lastSeenEffectEventId;
     int lastSwing1,lastSwing2;
     int lastAppliedRound = -1;
     bool lastSnapshotEnded;
@@ -131,21 +131,37 @@ public class ArenaGameManager : MonoBehaviour
         if (!IsAuthority) return;
         Vector3 origin = from.Muzzle != null ? from.Muzzle.position : from.transform.position + (Vector3)(dir * .75f);
         var g=CreateProjectileObject(from.PlayerIndex);g.transform.position=origin;g.GetComponent<ArenaProjectile>().Init(dir,from.PlayerIndex);
+        if (!OfflineTestMode) EnqueueEffect("S",from.PlayerIndex,origin);
     }
     public void ProjectileWallImpact(ArenaProjectile projectile,Vector2 point)
     {
         if(!IsAuthority)return;
         int owner=projectile.Owner;var prefab=owner==1?ImpactMarkPrefab:ImpactNativoPrefab;
         SpawnParticleEffect(prefab,point,owner==1?Color.white:Color.black);
+        var shooter=owner==1?P1:P2;if(shooter)ArenaPlayerController.PlaySoundAt(shooter.RicochetClip,point);
         EnqueueEffect("W",owner,point);
     }
-    public void Damage(int player) { var p=player==1?P1:P2; if(p==null || p.Invulnerable)return; p.TakeDamage(); if(p.HP<=0){var prefab=player==1?DeathMarkPrefab:DeathNativoPrefab;SpawnParticleEffect(prefab,p.transform.position,player==1?Color.white:Color.black);EnqueueEffect("D",player,p.transform.position);p.Die();RoundWon(player==1?2:1);} }
+    public void Damage(int player) { var p=player==1?P1:P2; if(p==null || p.Invulnerable)return; p.TakeDamage(); if(p.HP<=0){var prefab=player==1?DeathMarkPrefab:DeathNativoPrefab;SpawnParticleEffect(prefab,p.transform.position,player==1?Color.white:Color.black);if(player==2)p.PlaySound(p.DeathClip);EnqueueEffect("D",player,p.transform.position);p.Die();RoundWon(player==1?2:1);} }
     public void MeleeHit(int player, int targetPlayer)
     {
         if(!IsAuthority)return;
         if(player==targetPlayer)return;
         var target=targetPlayer==1?P1:P2;
-        if(target)Damage(target.PlayerIndex);
+        if(target)
+        {
+            int hpBefore=target.HP;
+            Damage(target.PlayerIndex);
+            if(target.HP<hpBefore)
+            {
+                var source=player==1?P1:P2;
+                if(source)ArenaPlayerController.PlaySoundAt(source.ParryHitClip,target.transform.position);
+                if(!OfflineTestMode)EnqueueEffect("M",player,target.transform.position);
+            }
+        }
+    }
+    public void QueueAudioEvent(string type,int owner,Vector3 position)
+    {
+        if(IsAuthority&&!OfflineTestMode)EnqueueEffect(type,owner,position);
     }
     void RoundWon(int winner)
     {
@@ -165,11 +181,15 @@ public class ArenaGameManager : MonoBehaviour
             var f=row.Split(',');if(f.Length!=5)continue;
             try
             {
-                int id=int.Parse(f[0]),owner=int.Parse(f[2]);if(!seenEffectEvents.Add(id))continue;
+                int id=int.Parse(f[0]),owner=int.Parse(f[2]);if(id<=lastSeenEffectEventId)continue;lastSeenEffectEventId=id;
                 var pos=new Vector2(ArenaNetwork.Parse(f[3]),ArenaNetwork.Parse(f[4]));
-                if(f[1]=="W")SpawnParticleEffect(owner==1?ImpactMarkPrefab:ImpactNativoPrefab,pos,owner==1?Color.white:Color.black);
-                else if(f[1]=="D")SpawnParticleEffect(owner==1?DeathMarkPrefab:DeathNativoPrefab,pos,owner==1?Color.white:Color.black);
-                if(seenEffectEvents.Count>128)seenEffectEvents.Clear();
+                var player=owner==1?P1:P2;
+                if(f[1]=="W"){SpawnParticleEffect(owner==1?ImpactMarkPrefab:ImpactNativoPrefab,pos,owner==1?Color.white:Color.black);if(player)ArenaPlayerController.PlaySoundAt(player.RicochetClip,pos);}
+                else if(f[1]=="D"){SpawnParticleEffect(owner==1?DeathMarkPrefab:DeathNativoPrefab,pos,owner==1?Color.white:Color.black);if(owner==2&&player)ArenaPlayerController.PlaySoundAt(player.DeathClip,pos);}
+                else if(f[1]=="S"&&player)ArenaPlayerController.PlaySoundAt(player.ShotClip,pos);
+                else if(f[1]=="O"&&player)ArenaPlayerController.PlaySoundAt(player.OverheatClip,pos);
+                else if(f[1]=="A"&&player)ArenaPlayerController.PlaySoundAt(player.OverheatAttemptClip,pos);
+                else if(f[1]=="M"&&player)ArenaPlayerController.PlaySoundAt(player.ParryHitClip,pos);
             }catch{}
         }
     }
