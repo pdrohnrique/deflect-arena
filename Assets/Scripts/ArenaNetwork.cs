@@ -11,6 +11,7 @@ public class ArenaNetwork : MonoBehaviour
 {
     public static ArenaNetwork Instance { get; private set; }
     public bool Connected { get; private set; }
+    public bool MatchReady { get; private set; }
     public bool IsHost => ArenaSession.IsHost;
     public string Status { get; private set; } = "";
     public string RemoteIP { get; private set; }
@@ -30,8 +31,10 @@ public class ArenaNetwork : MonoBehaviour
     {
         try
         {
-            if (IsHost) { socket = new UdpClient(Port); Status = "Aguardando oponente..."; }
-            else { socket = new UdpClient(0); peer = new IPEndPoint(IPAddress.Parse(ArenaSession.ServerIP), Port); RemoteIP = ArenaSession.ServerIP; Status = "Conectando ao host..."; }
+            socket = new UdpClient(0);
+            peer = new IPEndPoint(IPAddress.Parse(ArenaSession.ServerIP), Port);
+            RemoteIP = ArenaSession.ServerIP;
+            Status = IsHost ? "Conectando ao servidor local..." : "Conectando ao servidor...";
             running = true; receiveThread = new Thread(ReceiveLoop) { IsBackground = true, Name = "DeflectArena UDP" }; receiveThread.Start();
         }
         catch (Exception e) { Status = "Falha de rede: " + e.Message; }
@@ -51,26 +54,46 @@ public class ArenaNetwork : MonoBehaviour
         while (inbound.TryDequeue(out var msg)) Process(msg);
         if (!running || socket == null) return;
         sendTimer += Time.unscaledDeltaTime;
-        if (sendTimer >= (Connected ? 1f : .25f)) { sendTimer = 0; Send(IsHost ? peer : peer, "PING"); }
+        if (sendTimer >= (Connected ? 1f : .25f))
+        {
+            sendTimer = 0;
+            string role = IsHost ? "HOST" : "CLIENT";
+            Send(peer, (Connected ? "PING|" : "HELLO|") + role);
+        }
     }
     void Process(string packet)
     {
         int split = packet.LastIndexOf('\n'); if (split < 0) return;
         string data = packet.Substring(0, split), sender = packet.Substring(split + 1);
         if (!TryEndpoint(sender, out var from)) return;
-        if (IsHost)
+        if (peer == null || !peer.Address.Equals(from.Address) || peer.Port != from.Port) return;
+        if (data == "BUSY") { Connected = false; MatchReady = false; Status = "Servidor já está com dois jogadores"; return; }
+        string role = IsHost ? "HOST" : "CLIENT";
+        if (data == "WELCOME|" + role)
         {
-            if (peer != null && !peer.Equals(from)) return;
-            peer = from;
-            if (data == "PING" || data == "HELLO") { Send(from, "WELCOME"); Connected = true; Status = "Oponente conectado"; }
-            else if (data.StartsWith("I|")) { Connected = true; Status = "Oponente conectado"; ArenaGameManager.Instance?.ReceiveClientInput(data); }
+            Connected = true;
+            Status = IsHost ? "Servidor conectado; aguardando o Cliente" : "Servidor conectado; aguardando o Host";
         }
-        else
+        else if (data == "MATCH_READY")
         {
-            if (peer == null) peer = from;
-            if (!peer.Address.Equals(from.Address) || peer.Port != from.Port) return;
-            if (data == "WELCOME") { Connected = true; Status = "Conectado"; }
-            else if (data.StartsWith("S|")) { Connected = true; Status = "Conectado"; ArenaGameManager.Instance?.ApplySnapshot(data); }
+            Connected = true;
+            MatchReady = true;
+            Status = "Host e Cliente conectados";
+        }
+        else if (data == "WAITING")
+        {
+            MatchReady = false;
+            Status = IsHost ? "Aguardando o Cliente conectar..." : "Aguardando o Host conectar...";
+        }
+        else if (IsHost && data.StartsWith("I|"))
+        {
+            ArenaGameManager.Instance?.ReceiveClientInput(data);
+        }
+        else if (!IsHost && data.StartsWith("S|"))
+        {
+            Connected = true;
+            Status = "Conectado ao servidor";
+            ArenaGameManager.Instance?.ApplySnapshot(data);
         }
     }
     bool TryEndpoint(string s, out IPEndPoint ep)
@@ -79,8 +102,8 @@ public class ArenaNetwork : MonoBehaviour
         ep = new IPEndPoint(a, port); return true;
     }
     public void SendInput(Vector2 movement, float angle, bool fire, bool melee)
-    { if (!IsHost && peer != null) Send(peer, string.Join("|", "I", F(movement.x), F(movement.y), F(angle), fire ? "1" : "0", melee ? "1" : "0")); }
-    public void SendSnapshot(string payload) { if (IsHost && Connected && peer != null) Send(peer, payload); }
+    { if (!IsHost && MatchReady && peer != null) Send(peer, string.Join("|", "I", F(movement.x), F(movement.y), F(angle), fire ? "1" : "0", melee ? "1" : "0")); }
+    public void SendSnapshot(string payload) { if (IsHost && MatchReady && peer != null) Send(peer, payload); }
     public void Send(IPEndPoint target, string text)
     { if (target == null || socket == null || !running) return; try { byte[] b = Encoding.UTF8.GetBytes(text); socket.Send(b, b.Length, target); } catch (SocketException) { } }
     public static string F(float v) => v.ToString("R", CI);
@@ -88,7 +111,7 @@ public class ArenaNetwork : MonoBehaviour
     public static void ShutdownAll() { if (Instance != null) { var old = Instance; old.Close(); Destroy(old.gameObject); } }
     void Close()
     {
-        running = false; Connected = false;
+        running = false; Connected = false; MatchReady = false;
         try { socket?.Close(); } catch { }
         try { if (receiveThread != null && receiveThread.IsAlive && Thread.CurrentThread != receiveThread) receiveThread.Join(500); } catch { }
         socket = null; receiveThread = null;

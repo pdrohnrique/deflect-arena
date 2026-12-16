@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/ArenaScene.unity
     guid: 5002cd7ef1b29a78298e5b619635d596
+  - enabled: 0
+    path: Assets/Scenes/ServerScene.unity
+    guid: b0767c34f693452aab97ac7d88a50ac1
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 6aac4ae26587895c0be8063e03a36a92, type: 3}

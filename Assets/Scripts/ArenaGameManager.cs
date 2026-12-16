@@ -42,7 +42,7 @@ public class ArenaGameManager : MonoBehaviour
         }
         if (P1 != null) P1.SetLocalControl(ArenaSession.IsHost);
         if (P2 != null) P2.SetLocalControl(!ArenaSession.IsHost);
-        ArenaNetwork network = FindObjectOfType<ArenaNetwork>(); if (network == null) new GameObject("ArenaNetwork").AddComponent<ArenaNetwork>();
+        ArenaNetwork network = FindAnyObjectByType<ArenaNetwork>(); if (network == null) new GameObject("ArenaNetwork").AddComponent<ArenaNetwork>();
     }
     void Update()
     {
@@ -57,7 +57,13 @@ public class ArenaGameManager : MonoBehaviour
             return;
         }
         var net = ArenaNetwork.Instance;
-        if (net == null || !net.Connected) { RoundActive = false; return; }
+        if (net == null || !net.MatchReady)
+        {
+            RoundActive = false;
+            latestClientInput = null;
+            if (ArenaSession.IsHost && P2 != null) { P2.SetMove(Vector2.zero); P2.RemoteFire(false); }
+            return;
+        }
         if (ended) { RoundActive=false; if(ArenaSession.IsHost){snapshotTimer+=Time.deltaTime;if(snapshotTimer>=1f/30f){snapshotTimer=0;net.SendSnapshot(Snapshot());}} return; }
         if (roundPause > 0) { roundPause -= Time.deltaTime; if (roundPause <= 0) ResetRound(); }
         else RoundActive = true;
@@ -89,7 +95,7 @@ public class ArenaGameManager : MonoBehaviour
     }
     string Snapshot()
     {
-        var bullets=new List<string>();foreach(var shot in FindObjectsOfType<ArenaProjectile>())if(shot&&shot.Authoritative)bullets.Add(string.Join(",",shot.NetworkId,shot.Owner,ArenaNetwork.F(shot.transform.position.x),ArenaNetwork.F(shot.transform.position.y),ArenaNetwork.F(shot.Direction.x),ArenaNetwork.F(shot.Direction.y)));
+        var bullets=new List<string>();foreach(var shot in FindObjectsByType<ArenaProjectile>())if(shot&&shot.Authoritative)bullets.Add(string.Join(",",shot.NetworkId,shot.Owner,ArenaNetwork.F(shot.transform.position.x),ArenaNetwork.F(shot.transform.position.y),ArenaNetwork.F(shot.Direction.x),ArenaNetwork.F(shot.Direction.y)));
         int swing1=P1?P1.SwingSequence:0,swing2=P2?P2.SwingSequence:0;
         float aim1=P1?Mathf.Atan2(P1.AimDirection.y,P1.AimDirection.x):0;
         float aim2=P2?Mathf.Atan2(P2.AimDirection.y,P2.AimDirection.x):0;

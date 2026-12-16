@@ -38,7 +38,7 @@ public static class DeflectArenaSetup
     {
         var scene=EditorSceneManager.OpenScene(ArenaPath,OpenSceneMode.Single);
         actions=AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Input/PlayerInputActions.inputactions");
-        foreach(var player in UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>())
+        foreach(var player in UnityEngine.Object.FindObjectsByType<ArenaPlayerController>())
         {
             var weapon=player.Weapon;
             if(weapon==null)continue;
@@ -49,10 +49,10 @@ public static class DeflectArenaSetup
             var muzzle=new GameObject("Muzzle").transform;muzzle.SetParent(weapon,false);muzzle.localPosition=new Vector3(.6f,0,0);player.Muzzle=muzzle;
             EditorUtility.SetDirty(player);
         }
-        var hud=UnityEngine.Object.FindObjectOfType<ArenaHUD>();
+        var hud=UnityEngine.Object.FindAnyObjectByType<ArenaHUD>();
         if(hud!=null)
         {
-            var canvas=UnityEngine.Object.FindObjectOfType<Canvas>();
+            var canvas=UnityEngine.Object.FindAnyObjectByType<Canvas>();
             if(canvas!=null)
             {
                 var row=new GameObject("EnergyBlocks",typeof(RectTransform),typeof(Image));row.transform.SetParent(canvas.transform,false);
@@ -96,7 +96,7 @@ public static class DeflectArenaSetup
         var deathNativoFx = CreateParticlePrefab("FX_Morte_Nativo", particleMat, 18, .6f, 4.0f, .12f, 1, false, Color.black);
 
         var scene = EditorSceneManager.OpenScene(ArenaPath, OpenSceneMode.Single);
-        var players = UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>();
+        var players = UnityEngine.Object.FindObjectsByType<ArenaPlayerController>();
         foreach (var player in players)
         {
             if (player.AimPivot == null) continue;
@@ -111,7 +111,7 @@ public static class DeflectArenaSetup
             player.SabrePivot = saberObject.transform; player.SabreRenderer = sr;
             EditorUtility.SetDirty(player);
         }
-        var manager = UnityEngine.Object.FindObjectOfType<ArenaGameManager>();
+        var manager = UnityEngine.Object.FindAnyObjectByType<ArenaGameManager>();
         if (manager != null)
         {
             manager.ProjectileMarkPrefab = trailMark; manager.ProjectileNativoPrefab = trailNative;
@@ -129,14 +129,14 @@ public static class DeflectArenaSetup
     {
         font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/PixeloidSans_FontAsset.asset");
         var scene = EditorSceneManager.OpenScene(ArenaPath, OpenSceneMode.Single);
-        var manager = UnityEngine.Object.FindObjectOfType<ArenaGameManager>();
+        var manager = UnityEngine.Object.FindAnyObjectByType<ArenaGameManager>();
         if (manager == null) throw new System.InvalidOperationException("ArenaGameManager não foi encontrado na ArenaScene.");
         manager.OfflineTestMode = true;
         if (manager.P1 != null) manager.P1.IsLocal = true;
         if (manager.P2 != null) manager.P2.IsLocal = false;
-        var hud = UnityEngine.Object.FindObjectOfType<ArenaHUD>();
+        var hud = UnityEngine.Object.FindAnyObjectByType<ArenaHUD>();
         if (hud != null && hud.Status != null) hud.Status.text = "TREINO LOCAL — sem rede";
-        var canvas = UnityEngine.Object.FindObjectOfType<Canvas>();
+        var canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
         if (canvas != null)
         {
             var old = canvas.transform.Find("TrainingControls");
@@ -182,7 +182,7 @@ public static class DeflectArenaSetup
         Vector2 energySize = trainingEnergyRow ? trainingEnergyRow.sizeDelta : new Vector2(252, 22);
         Vector2 energyPosition = trainingEnergyRow ? trainingEnergyRow.anchoredPosition : new Vector2(-190, -25);
         var setups = new System.Collections.Generic.Dictionary<string, PlayerSetupSnapshot>();
-        foreach (var source in UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>())
+        foreach (var source in UnityEngine.Object.FindObjectsByType<ArenaPlayerController>())
         {
             var snapshot = new PlayerSetupSnapshot
             {
@@ -218,7 +218,7 @@ public static class DeflectArenaSetup
             arenaEnergyRow.pivot = energyPivot; arenaEnergyRow.sizeDelta = energySize; arenaEnergyRow.anchoredPosition = energyPosition;
             EditorUtility.SetDirty(arenaEnergyRow);
         }
-        foreach (var target in UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>())
+        foreach (var target in UnityEngine.Object.FindObjectsByType<ArenaPlayerController>())
         {
             if (!setups.TryGetValue(target.name, out var snapshot)) continue;
             foreach (var pair in snapshot.Transforms)
@@ -241,7 +241,7 @@ public static class DeflectArenaSetup
         EditorSceneManager.SaveScene(arena);
 
         var trainingAgain = EditorSceneManager.OpenScene(TrainingPath, OpenSceneMode.Single);
-        var trainingManager = UnityEngine.Object.FindObjectOfType<ArenaGameManager>();
+        var trainingManager = UnityEngine.Object.FindAnyObjectByType<ArenaGameManager>();
         if (trainingManager != null)
         {
             trainingManager.ProjectileMarkPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Projectile_Mark.prefab");
@@ -252,7 +252,7 @@ public static class DeflectArenaSetup
             trainingManager.DeathNativoPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/FX_Morte_Nativo.prefab");
             EditorUtility.SetDirty(trainingManager);
         }
-        foreach (var player in UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>())
+        foreach (var player in UnityEngine.Object.FindObjectsByType<ArenaPlayerController>())
         {
             if (setups.TryGetValue(player.name, out var snapshot))
             {
@@ -304,7 +304,7 @@ public static class DeflectArenaSetup
 
     static RectTransform FindEnergyRow()
     {
-        var hud = UnityEngine.Object.FindObjectOfType<ArenaHUD>();
+        var hud = UnityEngine.Object.FindAnyObjectByType<ArenaHUD>();
         if (hud == null || hud.EnergyBlocks == null || hud.EnergyBlocks.Length == 0 || hud.EnergyBlocks[0] == null) return null;
         var root=hud.EnergyBlocks[0].transform.parent as RectTransform;
         if(root!=null&&root.name=="blocos")root=root.parent as RectTransform;
@@ -463,7 +463,7 @@ public static class DeflectArenaSetup
         var parryMark=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/ParryPlayer.wav");
         var parryNative=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/ParryDukiljef.wav");
         var deathNative=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/SFX/MorteInimigos.wav");
-        foreach(var p in UnityEngine.Object.FindObjectsOfType<ArenaPlayerController>())
+        foreach(var p in UnityEngine.Object.FindObjectsByType<ArenaPlayerController>())
         {
             bool mark=p.PlayerIndex==1;
             p.ShotClip=mark?shotMark:shotNative;p.HitClip=mark?hitMark:hitNative;

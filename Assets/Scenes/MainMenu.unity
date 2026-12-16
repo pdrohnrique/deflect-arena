@@ -475,7 +475,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ENTRAR (CLIENTE)
+  m_text: JOGAR COMO CLIENTE
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 31dcc859b1563936faf9bc6affa45ba2, type: 2}
   m_sharedMaterial: {fileID: 7993627565106180292, guid: 31dcc859b1563936faf9bc6affa45ba2, type: 2}
@@ -1285,7 +1285,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: CRIAR SALA (HOST)
+  m_text: JOGAR COMO HOST
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 31dcc859b1563936faf9bc6affa45ba2, type: 2}
   m_sharedMaterial: {fileID: 7993627565106180292, guid: 31dcc859b1563936faf9bc6affa45ba2, type: 2}
