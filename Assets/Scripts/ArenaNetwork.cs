@@ -78,8 +78,8 @@ public class ArenaNetwork : MonoBehaviour
         ep = null; int p = s.LastIndexOf(':'); if (p < 0 || !IPAddress.TryParse(s.Substring(0, p), out var a) || !int.TryParse(s.Substring(p + 1), out int port)) return false;
         ep = new IPEndPoint(a, port); return true;
     }
-    public void SendInput(Vector2 pos, float angle, bool fire, bool melee)
-    { if (!IsHost && peer != null) Send(peer, string.Join("|", "I", F(pos.x), F(pos.y), F(angle), fire ? "1" : "0", melee ? "1" : "0")); }
+    public void SendInput(Vector2 movement, float angle, bool fire, bool melee)
+    { if (!IsHost && peer != null) Send(peer, string.Join("|", "I", F(movement.x), F(movement.y), F(angle), fire ? "1" : "0", melee ? "1" : "0")); }
     public void SendSnapshot(string payload) { if (IsHost && Connected && peer != null) Send(peer, payload); }
     public void Send(IPEndPoint target, string text)
     { if (target == null || socket == null || !running) return; try { byte[] b = Encoding.UTF8.GetBytes(text); socket.Send(b, b.Length, target); } catch (SocketException) { } }

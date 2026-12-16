@@ -101,7 +101,7 @@ ScriptedImporter:
     addShadowCasters: 0
     generateIndividualEvents: 1
     generateSpriteAtlas: 1
-  platformSettingsDirtyTick: 639329499578840900
+  platformSettingsDirtyTick: 639329776498032720
   singleSpriteImportData:
   - name: 
     originalName: 
@@ -467,7 +467,7 @@ ScriptedImporter:
     crunchedCompression: 0
     allowsAlphaSplitting: 0
     androidETC2FallbackOverride: 0
-  generatePhysicsShape: 0
+  generatePhysicsShape: 1
   secondarySpriteTextures: []
   previousTextureSize: {x: 64, y: 128}
   canvasSize: {x: 64, y: 48}

@@ -303,9 +303,9 @@ ScriptedImporter:
     rect:
       serializedVersion: 2
       x: 51
-      y: 23
+      y: 22
       width: 4
-      height: 3
+      height: 4
     spriteID: 05f0ed02d295c1994a344199951ae9c2
     spriteBone: []
     spriteOutline: []
@@ -338,8 +338,8 @@ ScriptedImporter:
     uvTransform: {x: 0, y: 0}
   - name: Armas_4
     originalName: 
-    pivot: {x: 0.5, y: 0.5}
-    alignment: 0
+    pivot: {x: 0.11, y: 0.11}
+    alignment: 9
     border: {x: 0, y: 0, z: 0, w: 0}
     customData: 
     rect:
